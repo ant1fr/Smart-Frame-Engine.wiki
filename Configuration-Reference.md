@@ -336,8 +336,8 @@ what was used and why in `current_image.render` (`profile`, `dither`, `reasons`)
 
 `soft` and `vivid` work on luminance in floating point and compress chroma toward it only
 where it would leave the RGB gamut (one scale for all channels, so hue is kept instead of
-clipping individual channels); adapted from the MIT-licensed stillroom
-converter (© Fraimic).
+clipping individual channels); adapted from the MIT-licensed
+[Stillroom](https://github.com/WillCroPoint/stillroom) converter by WillCroPoint.
 
 | `eink.dither` | Algorithm | 13.3" |
 | --- | --- | --- |
