@@ -1,8 +1,21 @@
 # API Reference
 
-Every instance serves interactive docs at **`/docs`** (Swagger) and the schema at
-`/openapi.json`; behind a sub-path, prefix them with your `ROOT_PATH`. This page explains how
-authentication works and lists the endpoints; request bodies are in `/docs`.
+> **Single source of truth.** The API is defined by the versioned
+> **[API Contract](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/docs/API_CONTRACT.md)** (compatibility handshake, capabilities, authentication, errors,
+> Zeroconf, breaking-change policy and a generated endpoint index) and the machine-readable
+> **[`openapi.json`](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/docs/openapi.json)**. This page is a friendly summary; if it ever disagrees with those two
+> files, they win.
+
+Every instance also serves interactive docs at **`/docs`** (Swagger) and the live schema at
+`/openapi.json`; behind a sub-path, prefix them with your `ROOT_PATH`.
+
+## Check compatibility first
+
+`GET /api/health` is public in every authentication mode and answers with the handshake:
+`version`, `api_version`, `min_api_version`, `auth` and the sorted `capabilities` list. A client
+written for contract `N` is compatible when `min_api_version <= N <= api_version`; use
+`capabilities` (not `version`) to enable optional features. Details in the
+[contract](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/docs/API_CONTRACT.md).
 
 ## Authentication
 
@@ -63,7 +76,7 @@ takes precedence over built-in defaults. `POST /api/config/reset` removes saved 
 | `GET` | `/api/fraimic/info` | Frame telemetry (battery, Wi-Fi, firmware) |
 | `POST` | `/api/fraimic/push` | Force push the current image to the frame |
 | `POST` | `/api/fraimic/wakeup` | Signal that the frame is awake (Home Assistant webhook) |
-| `GET` | `/api/health` | Liveness probe |
+| `GET` | `/api/health` | Liveness and compatibility handshake (always public) |
 | `GET` | `/api/immich/albums` | List albums |
 | `GET` | `/api/immich/people` | People known to each account (cached) |
 | `POST` | `/api/immich/people/refresh` | Reload the people lists from Immich |

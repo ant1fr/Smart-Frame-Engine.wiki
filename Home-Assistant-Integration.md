@@ -3,6 +3,21 @@
 Smart Frame Engine talks to Home Assistant over plain REST, so it works today with
 `rest_command` and automations. A dedicated integration is planned (see below).
 
+## Contract and compatibility
+
+Anything that talks to the engine (these REST commands, the planned dedicated integration,
+Node-RED, scripts) should rely on the versioned
+**[API Contract](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/docs/API_CONTRACT.md)** and **[`openapi.json`](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/docs/openapi.json)**: they are the single source of truth for
+endpoints, request and response shapes, authentication and errors.
+
+- **Pre-flight check.** `GET /api/health` needs no credentials. Compare `api_version` and
+  `min_api_version` with the contract your client implements, and read `capabilities` to enable
+  optional features (for example `ambient_context`, `family_mode`, `title_card`).
+- **Discovery.** The engine advertises `_smartframe._tcp.local.` (needs host networking in
+  Docker). The TXT record carries `version`, `api_version`, `min_api_version`, `path` and `auth`,
+  so an incompatible engine can be rejected before connecting. The capability list comes from
+  `/api/health`.
+
 ## Today: REST commands and automations
 
 1. **Camera (optional).** *Settings → Devices & services → Add integration → Generic Camera*:
