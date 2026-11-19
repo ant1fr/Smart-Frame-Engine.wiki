@@ -13,9 +13,13 @@ endpoints, request and response shapes, authentication and errors.
 - **Pre-flight check.** `GET /api/health` needs no credentials. Compare `api_version` and
   `min_api_version` with the contract your client implements, and read `capabilities` to enable
   optional features (for example `ambient_context`, `family_mode`, `title_card`).
+- **Identity.** `/api/health` also returns `instance_id`, a stable random UUID kept in the data
+  volume: use it as the unique key of an engine, not its address. `instance_name` is the readable
+  name (`INSTANCE_NAME` to set it).
 - **Discovery.** The engine advertises `_smartframe._tcp.local.` (needs host networking in
-  Docker). The TXT record carries `version`, `api_version`, `min_api_version`, `path` and `auth`,
-  so an incompatible engine can be rejected before connecting. The capability list comes from
+  Docker). The service name is the engine's unique `instance_name` (so several engines can share a
+  network) and the TXT record carries `version`, `api_version`, `min_api_version`,
+  `instance_id`, `path` and `auth`, so an incompatible engine can be rejected before connecting. The capability list comes from
   `/api/health`.
 
 ## Today: REST commands and automations
