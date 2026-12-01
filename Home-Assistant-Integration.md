@@ -103,10 +103,11 @@ rest_command:
         "media_type": 'tv' if series else 'movie',
         "season": state_attr(p, 'media_season') if series else none,
         "fallback_url": ('http://homeassistant.lan:8123' ~ pic) if pic else none,
-        "ttl_minutes": [((state_attr(p, 'media_duration') or 7200) / 60) | int + 15, 1440] | min
+        "ttl_minutes": [((state_attr(p, 'media_duration') or 7200) / 60) | int + 15, 1440] | min,
+        "player": p
       } | to_json }}
-  frame_cancel_ephemeral:
-    url: http://smart-frame.lan:8080/api/queue/ephemeral
+  frame_playback_stopped:
+    url: http://smart-frame.lan:8080/api/display/playback?player=media_player.living_room
     method: DELETE
     headers:
       X-API-Key: !secret smart_frame_api_key
@@ -143,14 +144,15 @@ automation:
         from: playing
         for: "00:02:00"   # ignore short pauses
     action:
-      - service: rest_command.frame_cancel_ephemeral
+      - service: rest_command.frame_playback_stopped
 ```
 
 The now-playing call is deduplicated, so the `media_title` trigger only refreshes the frame
 when the album changes (every track with the title printed, if you enable
 `show_track_title`). The "playback stopped" automation brings the previous picture back. A
 deep-sleeping frame wakes up to the right picture: a cover that has ended or expired is
-dropped from the queue. The `player` field needs engine 1.2.0: remove it for an older one.
+dropped from the queue. These examples need engine 1.3.0; with an older one, remove the
+`player` fields and call `DELETE /api/queue/ephemeral` when playback stops.
 
 ## Zeroconf / mDNS discovery
 

@@ -70,6 +70,7 @@ takes precedence over built-in defaults. `POST /api/config/reset` removes saved 
 | `POST` | `/api/display/media` | Display a poster (alias of /api/display/tmdb) |
 | `POST` | `/api/display/now-playing` | Display the album cover of the track that is playing |
 | `DELETE` | `/api/display/now-playing` | End the album cover (playback stopped) |
+| `DELETE` | `/api/display/playback` | End a player's album cover or poster (playback stopped) |
 | `POST` | `/api/display/smart-search` | Display a photo found by a contextual search |
 | `POST` | `/api/display/title-card` | Display a typographic card (title, subtitle, caption) |
 | `POST` | `/api/display/tmdb` | Display a movie or TV series poster |
@@ -135,8 +136,8 @@ temporary: it never becomes the image to come back to, nor the rule replayed by
   wakes up.
 - **Cancellation.** `DELETE /api/queue/ephemeral` (e.g. playback paused or stopped) drops
   a queued ephemeral image and restores the previous one immediately. It is idempotent
-  (`"cancelled": false` when nothing was ephemeral). To end only an album cover, use
-  [`DELETE /api/display/now-playing`](#now-playing-music).
+  (`"cancelled": false` when nothing was ephemeral). To end only what a media player put
+  up, use [`DELETE /api/display/playback`](#playback-stopped).
 - **No previous image yet?** A refresh of the active rule runs in the background instead.
 - Ending an ephemeral image also lifts its `hold_minutes` protection; it does not restart
   the refresh timer.
@@ -148,6 +149,20 @@ temporary: it never becomes the image to come back to, nor the rule replayed by
 
 `GET /api/status` includes the same `ephemeral` block. The last successful delivery is kept
 in `./data/last_delivery.json`, so what the frame shows is still known after a restart.
+
+## Playback stopped
+
+```bash
+curl -X DELETE "http://localhost:8080/api/display/playback?player=media_player.tv"
+```
+
+`DELETE /api/display/playback?player=...` ends, in one call, the temporary album cover **or**
+poster that this player put up (the `player` sent to `POST /api/display/now-playing` or
+`POST /api/display/tmdb`) and brings the previous picture back. `player` is required. Title
+cards, other players' pictures and non-temporary images are never touched, and the call waits
+for a picture still being displayed. It answers like `DELETE /api/queue/ephemeral`, with
+`"cancelled": false` when there was nothing to end. Engines that support it advertise the
+`playback_stop` capability (1.3.0 and later); older ones reject `player` on posters.
 
 ## Now playing (music)
 
@@ -211,7 +226,8 @@ title card. With `?player=` it also leaves another player's cover alone. A dedup
 request from another player takes the cover over. It answers like
 `DELETE /api/queue/ephemeral`, with `"cancelled": false` when there was nothing to end.
 Engines that support it advertise the `now_playing_stop` capability (1.2.0 and later); older
-engines reject the `player` field.
+engines reject the `player` field. To end covers and posters alike, see
+[Playback stopped](#playback-stopped).
 
 ---
 [Home](Home) · [Report an issue](https://github.com/ant1fr/Smart-Frame-Engine/issues/new/choose) · [Roadmap](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/ROADMAP.md)

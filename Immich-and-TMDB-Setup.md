@@ -149,6 +149,7 @@ curl -X POST .../api/display/tmdb -H 'Content-Type: application/json' \
 | `language` | Overrides `tmdb.language` (default `fr-FR`), e.g. `fr-CA` |
 | `fallback_url`, `fallback_base64` | Picture used when TMDB has nothing, e.g. the Home Assistant `entity_picture` (base64 is tried first) |
 | `ephemeral`, `ttl_minutes`, `hold_minutes` | Temporary by default: the previous image returns after `ttl_minutes` (default `tmdb.ephemeral_ttl_minutes`, 180) |
+| `player` | Who is playing, e.g. a `media_player` entity id, so that [a stop](API-Reference#playback-stopped) ends this player's poster (1.3.0) |
 | `push_to_fraimic` | `false` only renders a preview |
 
 **Regional posters.** TMDB tags posters with a language and, for regional variants, a
@@ -170,6 +171,13 @@ report the choice.
 `fallback_url`, then `./data/assets/tmdb_fallback.png` if you provide one, then a title card
 (set `tmdb.fallback_title_card: false` to get the TMDB error instead). `details.fallback`
 tells which one was used.
+
+**Playback.** Asking for the temporary poster that is already displayed (same title, type,
+year, season and language), for instance when playback resumes or the next episode starts,
+only moves its expiry (`"deduplicated": true`): the panel is not refreshed. The expiry never
+moves earlier unless `ttl_minutes` is given. A stand-in shown because TMDB was unreachable is
+retried. [Report that playback stopped](API-Reference#playback-stopped) to remove the poster
+before its lifetime ends.
 
 A non-ephemeral poster (`"ephemeral": false`) becomes the rule replayed by
 `POST /api/refresh`, and `"kind": "tmdb"` entries can join the [Smart Mix](#smart-mix-and-smart-search)
