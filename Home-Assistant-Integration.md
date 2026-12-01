@@ -1,11 +1,34 @@
 # Home Assistant Integration
 
-Smart Frame Engine talks to Home Assistant over plain REST, so it works today with
-`rest_command` and automations. A dedicated integration is planned (see below).
+There are two ways to connect Home Assistant: the
+[dedicated integration](#the-dedicated-integration) (recommended), or plain REST with
+`rest_command` and automations.
+
+## The dedicated integration
+
+**[Smart-Frame-Engine-HA](https://github.com/ant1fr/Smart-Frame-Engine-HA)** is a custom
+integration, installable through HACS or manually:
+
+1. In HACS, open the menu, choose **Custom repositories** and add
+   `https://github.com/ant1fr/Smart-Frame-Engine-HA` with category **Integration**.
+2. Install **Smart Frame Engine** and restart Home Assistant (2026.1.0 or newer).
+3. The engine is usually discovered through Zeroconf (*Settings → Devices & services*);
+   otherwise add it by its address.
+
+It provides the current image, sensors, a Family Mode switch, refresh and wake-up buttons,
+services (ambient context, title cards, album covers and their removal, movie posters) and
+ready-to-import blueprints for weather, presence, title cards, music and TV. See its
+[README](https://github.com/ant1fr/Smart-Frame-Engine-HA#readme) for the full list.
+
+The **album cover blueprint** keeps the cover up while the music plays, brings your picture
+back a few minutes after it stops, and leaves the frame alone for radio. Removing the cover
+needs engine 1.2.0 and integration 1.1.0; re-import the blueprint after an update. Music cast
+straight from a phone app to a speaker is not reported to Home Assistant, so it cannot be
+shown: start it from Music Assistant instead.
 
 ## Contract and compatibility
 
-Anything that talks to the engine (these REST commands, the planned dedicated integration,
+Anything that talks to the engine (the integration, these REST commands,
 Node-RED, scripts) should rely on the versioned
 **[API Contract](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/docs/API_CONTRACT.md)** and **[`openapi.json`](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/docs/openapi.json)**: they are the single source of truth for
 endpoints, request and response shapes, authentication and errors.
@@ -22,7 +45,7 @@ endpoints, request and response shapes, authentication and errors.
   `instance_id`, `path` and `auth`, so an incompatible engine can be rejected before connecting. The capability list comes from
   `/api/health`.
 
-## Today: REST commands and automations
+## Without the integration: REST commands
 
 1. **Camera (optional).** *Settings → Devices & services → Add integration → Generic Camera*:
    still image URL `http://<engine>:8080/api/current.jpg`. It works without a key while
@@ -32,7 +55,8 @@ endpoints, request and response shapes, authentication and errors.
 3. **Context from presence and weather.** `POST /api/context` tells the engine who is home, the
    weather, the season or that guests are over, each with a lifetime (see the
    [API Reference](API-Reference) examples).
-4. **TV posters and now-playing covers.** See the automations below.
+4. **TV posters and now-playing covers.** See the automations below (do not combine them
+   with the integration's blueprints for the same player).
 
 The engine must be able to reach Home Assistant to download `entity_picture` images.
 
@@ -61,7 +85,7 @@ rest_command:
         "album": state_attr(p, 'media_album_name'),
         "artwork_url": ('http://homeassistant.lan:8123' ~ pic) if pic else none,
         "duration_seconds": state_attr(p, 'media_duration'),
-        "position_seconds": state_attr(p, 'media_position')
+        "player": p
       } | to_json }}
   frame_tv_poster:
     url: http://smart-frame.lan:8080/api/display/tmdb
@@ -103,7 +127,10 @@ automation:
         state: playing
     action:
       - choose:
-          - conditions: "{{ state_attr('media_player.living_room', 'media_content_type') == 'music' }}"
+          # No track length means a radio stream: leave the picture alone.
+          - conditions: >-
+              {{ state_attr('media_player.living_room', 'media_content_type') == 'music'
+                 and (state_attr('media_player.living_room', 'media_duration') or 0) > 0 }}
             sequence:
               - service: rest_command.frame_now_playing
           - conditions: "{{ state_attr('media_player.living_room', 'media_content_type') in ['movie', 'tvshow', 'episode'] }}"
@@ -120,24 +147,18 @@ automation:
 ```
 
 The now-playing call is deduplicated, so the `media_title` trigger only refreshes the frame
-when the album changes (every track with the title printed, if you enable `show_track_title`). A deep-sleeping frame wakes up to the right picture: covers whose
-song has ended are dropped from the queue, and the previous photo comes back.
+when the album changes (every track with the title printed, if you enable
+`show_track_title`). The "playback stopped" automation brings the previous picture back. A
+deep-sleeping frame wakes up to the right picture: a cover that has ended or expired is
+dropped from the queue. The `player` field needs engine 1.2.0: remove it for an older one.
 
 ## Zeroconf / mDNS discovery
 
 With `ZEROCONF_ENABLED=true` (default) the engine advertises **`_smartframe._tcp.local.`** with
-TXT records `version`, `path` (`ROOT_PATH`, `/` when empty) and `auth` (`open`, `key` or
-`password`). Any error is logged and ignored. Docker's default bridge network drops multicast, so
+TXT records `version`, `api_version`, `min_api_version`, `instance_id`, `path` (`ROOT_PATH`,
+`/` when empty) and `auth` (`open`, `key` or `password`). Any error is logged and ignored. Docker's default bridge network drops multicast, so
 run the container with `network_mode: host` to be discoverable (see
 [Installation and Deployment](Installation-and-Deployment)).
-
-## The dedicated integration (planned)
-
-A Home Assistant custom integration, **Smart-Frame-Engine-HA**, is on the
-[roadmap](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/ROADMAP.md): it would discover
-the engine through the Zeroconf service above, expose the frame and engine state as entities and
-offer the actions as services, installable through HACS. It does not exist yet: until then, add
-the engine by its URL with the REST commands on this page.
 
 ---
 [Home](Home) · [Report an issue](https://github.com/ant1fr/Smart-Frame-Engine/issues/new/choose) · [Roadmap](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/ROADMAP.md)

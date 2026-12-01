@@ -45,7 +45,7 @@ Generated from the application's models, so it matches the code of the release.
 | `music.default_style` | `Literal['sleeve', 'vinyl']` | `"sleeve"` | Album template style: sleeve, or vinyl (a record peeks out) |
 | `music.show_track_title` | `bool` | `false` | Print the track title under the cover. Off: artist and album only, so the frame stays still while an album plays (tracks of one album are deduplicated) |
 | `music.default_ttl_minutes` | `int` | `10` | Cover lifetime when the request gives no duration or ttl |
-| `music.ttl_grace_seconds` | `int` | `30` | Added to the remaining track time so the cover outlives short gaps |
+| `music.ttl_grace_seconds` | `int` | `300` | Added to the track length: how long the cover can outlive the music when nothing says that playback stopped (`DELETE /api/display/now-playing`) |
 | `music.deezer_enabled` | `bool` | `true` | Search covers on Deezer (no key) |
 | `music.musicbrainz_enabled` | `bool` | `true` | Fall back to MusicBrainz / Cover Art Archive |
 | `music.lookup_cache_size` | `int` | `256` | Cover lookups remembered in memory (0 = off) |
@@ -64,7 +64,9 @@ Generated from the application's models, so it matches the code of the release.
 | `display.contain_background` | `Literal['blur', 'black', 'white']` | `"blur"` | Padding style used by the contain fit mode |
 | `display.safe_margin_px` | `int` | `0` | Inset (pixels) kept clear on every side so subjects stay out of the frame's mat/bezel; the margin is filled with the contain background style |
 | **`eink`** | section | |  |
-| `eink.profile` | `Literal['auto', 'official', 'photo', 'soft', 'vivid', 'natur` | `"auto"` | auto = chosen per image from its content (photo, poster, album cover, title card) and cheap statistics; official = the values below (defaults = official converter); photo = softer preset for photographs; soft / vivid = gamut-safe tone and chroma curves (lifted shadows / richer colors); natural = no enhancement. Everything but official overrides brightness, contrast, saturation, sharpness and edge_filters |
+| `eink.profile` | `Literal['auto', 'official', 'photo', 'soft', 'vivid', 'bw', 'natural']` | `"auto"` | auto = chosen per image from its content (photo, poster, album cover, title card) and cheap statistics; official = the values below (defaults = official converter); photo / soft / vivid = gamut-safe tone and chroma curves (balanced photographs / lifted shadows / richer colors); bw = black-and-white photos (tone curve plus black/white-only dithering, no colored dots); natural = no enhancement. Everything but official overrides brightness, contrast, saturation, sharpness and edge_filters |
+| `eink.photo_saturation` | `float` | `1.2` | Color intensity of photos (0.5-1.8), on top of the photo / soft / vivid profiles (also when chosen by auto); 1.0 = the profile as is. Ignored for posters, album covers, title cards and the official, natural and bw profiles |
+| `eink.photo_contrast` | `float` | `1.1` | Midtone contrast of photos (0.5-1.5), black and white points preserved; same scope as `eink.photo_saturation` |
 | `eink.brightness` | `float` | `1.1` | 1.0 = unchanged |
 | `eink.contrast` | `float` | `1.2` | 1.0 = unchanged |
 | `eink.saturation` | `float` | `1.2` | 1.0 = unchanged |
@@ -313,6 +315,7 @@ of a 256 px thumbnail (a few milliseconds):
 | Album cover | `soft` | `atkinson-classic` (flat lettering must not smear) |
 | Poster with bright highlights or strong contrast | `photo` (deep blacks, rich colors, natural skin) | `fs-serpentine` |
 | Flat or muted poster | `vivid` | `fs-serpentine` |
+| Black-and-white photo | `bw` (grey tones, black and white dots only) | `fs-serpentine`, or `stucki` with large smooth regions |
 | Dark photo | `soft` (lifted shadows) | `fs-serpentine` |
 | Bright photo without blacks (snow, beach, fog) | `vivid` (keeps the whites) | `fs-serpentine` |
 | Low-contrast photo | `soft` | `fs-serpentine` |
@@ -329,15 +332,25 @@ what was used and why in `current_image.render` (`profile`, `dither`, `reasons`)
 | --- | --- |
 | `auto` | Chosen per image (above) |
 | `official` | The official converter: the `eink` brightness / contrast / saturation / sharpness / `edge_filters` fields (defaults +10% / +20% / +20%, edge-enhance, smooth, sharpen) |
-| `photo` | Softer preset tuned on a real panel: no edge filters, saturation 0.85, sharpness 0.8 |
+| `photo` | Gamut-safe curve: balanced, gentle contrast and a little extra color |
 | `soft` | Gamut-safe curve: lifted shadows, restrained highlights, no clipping |
 | `vivid` | Gamut-safe curve: stronger contrast, richer color, gradual highlight roll-off |
+| `bw` | Black and white: full-range grey tones, dithered with black and white only |
 | `natural` | No enhancement |
 
-`soft` and `vivid` work on luminance in floating point and compress chroma toward it only
+`photo`, `soft` and `vivid` work on luminance in floating point and compress chroma toward it only
 where it would leave the RGB gamut (one scale for all channels, so hue is kept instead of
 clipping individual channels); adapted from the MIT-licensed
 [Stillroom](https://github.com/WillCroPoint/stillroom) converter by WillCroPoint.
+
+**Photo color and contrast.** Photos can look faded on six muted inks, so two sliders
+(**Settings > Image processing**, or `eink.photo_saturation` / `eink.photo_contrast`) adjust
+them on top of the `photo`, `soft` and `vivid` curves, whether `auto` picked the profile or
+you did. The defaults (1.2 and 1.1) are slightly punchier than the plain curves; set both to
+`1.0` for the plain look. The contrast gain fades out on saturated colors, so reds and blues
+do not turn muddy. Posters, album covers, title cards and black-and-white photos are not
+affected. In the Playground, each variant of a photo can try its own values before you save
+them. Screen previews use ideal colors: judge the final look on the frame.
 
 | `eink.dither` | Algorithm | 13.3" |
 | --- | --- | --- |
@@ -383,8 +396,8 @@ inspected without touching the frame or Home Assistant's camera;
 ### Composition templates
 
 Posters and album covers are never cropped. Instead of a fit mode they use a template that
-lays the artwork out for the frame (portrait or landscape, 13.3" or 31.5"), always with the
-`official` eInk profile:
+lays the artwork out for the frame (portrait or landscape, 13.3" or 31.5"), with the profile
+and dithering chosen as above:
 
 - **`poster`** - the full poster centered over a blurred, darkened backdrop made from the
   poster itself, with a thin light border and a soft shadow.

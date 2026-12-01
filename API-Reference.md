@@ -69,6 +69,7 @@ takes precedence over built-in defaults. `POST /api/config/reset` removes saved 
 | `POST` | `/api/display/immich` | Select and display an Immich photo |
 | `POST` | `/api/display/media` | Display a poster (alias of /api/display/tmdb) |
 | `POST` | `/api/display/now-playing` | Display the album cover of the track that is playing |
+| `DELETE` | `/api/display/now-playing` | End the album cover (playback stopped) |
 | `POST` | `/api/display/smart-search` | Display a photo found by a contextual search |
 | `POST` | `/api/display/title-card` | Display a typographic card (title, subtitle, caption) |
 | `POST` | `/api/display/tmdb` | Display a movie or TV series poster |
@@ -134,7 +135,8 @@ temporary: it never becomes the image to come back to, nor the rule replayed by
   wakes up.
 - **Cancellation.** `DELETE /api/queue/ephemeral` (e.g. playback paused or stopped) drops
   a queued ephemeral image and restores the previous one immediately. It is idempotent
-  (`"cancelled": false` when nothing was ephemeral).
+  (`"cancelled": false` when nothing was ephemeral). To end only an album cover, use
+  [`DELETE /api/display/now-playing`](#now-playing-music).
 - **No previous image yet?** A refresh of the active rule runs in the background instead.
 - Ending an ephemeral image also lifts its `hold_minutes` protection; it does not restart
   the refresh timer.
@@ -155,7 +157,10 @@ in `./data/last_delivery.json`, so what the frame shows is still known after a r
 ```bash
 curl -X POST http://localhost:8080/api/display/now-playing -H 'Content-Type: application/json' \
   -d '{"title": "So What", "artist": "Miles Davis", "album": "Kind of Blue",
-       "duration_seconds": 545, "position_seconds": 12, "style": "vinyl"}'
+       "duration_seconds": 545, "player": "media_player.kitchen", "style": "vinyl"}'
+
+# Playback stopped: bring the previous picture back
+curl -X DELETE "http://localhost:8080/api/display/now-playing?player=media_player.kitchen"
 ```
 
 | Request field | Meaning |
@@ -165,7 +170,9 @@ curl -X POST http://localhost:8080/api/display/now-playing -H 'Content-Type: app
 | `artwork_url`, `artwork_base64` | Cover provided by the player (base64 is tried first) |
 | `enrich_artwork` | When no usable cover was provided, look one up (default true; also `music.enrich_artwork`) |
 | `style` | `sleeve` or `vinyl` (default `music.default_style`) |
-| `duration_seconds`, `position_seconds`, `ttl_seconds` | When the cover expires (see below) |
+| `duration_seconds`, `ttl_seconds` | When the cover expires on its own (see below) |
+| `position_seconds` | Accepted but not used |
+| `player` | Who is playing, e.g. a `media_player` entity id, so that a stop ends only this player's cover |
 | `ephemeral`, `hold_minutes`, `push_to_fraimic` | As for posters |
 
 **Track title and deduplication.** By default the cover shows the artist and the album, not
@@ -189,12 +196,22 @@ larger is needed). Lookups are cached in memory
 (`music.lookup_cache_size`). Without any cover, a typographic card is shown. Disable a
 service with `music.deezer_enabled` / `music.musicbrainz_enabled`.
 
-**Lifetime.** The cover expires when the track should be over: `duration_seconds -
-position_seconds + music.ttl_grace_seconds` (30), or `ttl_seconds`, or
-`music.default_ttl_minutes` (10). Sending the track that is already displayed only moves
-its expiry (`"deduplicated": true` in the response): nothing is rendered or sent again, so
-the Home Assistant automation can fire on every attribute change without waking a
-battery-powered frame.
+**Lifetime.** The cover stays while the music plays. Report the end of playback with
+`DELETE /api/display/now-playing` and the previous picture comes back. As a safety net the
+cover also expires by itself: after `ttl_seconds`, else the whole `duration_seconds` plus
+`music.ttl_grace_seconds` (300), else `music.default_ttl_minutes` (10). The playback position
+is ignored, because players often still report the previous track's position at a track
+change. Sending the track or album that is already displayed only moves its expiry
+(`"deduplicated": true` in the response), never earlier unless `ttl_seconds` is given:
+nothing is rendered or sent again, so the Home Assistant automation can fire on every
+attribute change without waking a battery-powered frame.
+
+**Stopping.** `DELETE /api/display/now-playing` ends an album cover, never a poster or a
+title card. With `?player=` it also leaves another player's cover alone. A deduplicated
+request from another player takes the cover over. It answers like
+`DELETE /api/queue/ephemeral`, with `"cancelled": false` when there was nothing to end.
+Engines that support it advertise the `now_playing_stop` capability (1.2.0 and later); older
+engines reject the `player` field.
 
 ---
 [Home](Home) · [Report an issue](https://github.com/ant1fr/Smart-Frame-Engine/issues/new/choose) · [Roadmap](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/ROADMAP.md)

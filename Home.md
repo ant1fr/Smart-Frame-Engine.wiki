@@ -13,7 +13,7 @@ running in three minutes. This wiki is the reference for everything after that.
 | [Configuration Reference](Configuration-Reference) | Every setting with its default, Smart Mix, Random Discovery, Family Mode, ambient context, Spectra 6 dithering and the quality gate |
 | [Immich and TMDB Setup](Immich-and-TMDB-Setup) | API keys, album and people pickers, Immich 3.x metadata search, the Locked Folder rule, TMDB posters |
 | [API Reference](API-Reference) | Authentication (API key and session), every REST endpoint, `/api/context` examples |
-| [Home Assistant Integration](Home-Assistant-Integration) | REST commands and automations, Zeroconf discovery, the dedicated integration (planned) |
+| [Home Assistant Integration](Home-Assistant-Integration) | The dedicated integration (HACS), REST commands and automations, Zeroconf discovery |
 
 Also: [Roadmap](https://github.com/ant1fr/Smart-Frame-Engine/blob/main/ROADMAP.md) ·
 [Issues](https://github.com/ant1fr/Smart-Frame-Engine/issues) ·
